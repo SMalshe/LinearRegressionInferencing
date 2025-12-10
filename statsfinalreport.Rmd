@@ -1,0 +1,395 @@
+---
+title: "Long-Term Trends in the Global Renewable Energy Share"
+output: html_document
+date: "2025-12-10"
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = FALSE)
+library(tidyverse)
+```
+
+#### Group Members: Sharvin Malshe, Akshaj Kumar, Laura Luo, Nidhi Gandhi, Ethan Cohen
+
+## 1. Introduction
+
+Global primary energy consumption is a major indicator of worldwide industrial progress and environmental impact, and is often used to understand long-term economic and technological development. Primary energy refers to energy coming from natural sources such as coal, oil, sunlight, etc., before it's converted into usable forms like electricity or heat. The period from 1985 to 2024 covers several major shifts in global energy systems, such as the rise of wind and solar farms, improvements in battery storage, and international agreements aiming to curb the rapid rate of climate change. Despite these technological and policy developments, increasing demand for energy to support new technologies(energy-hungry AI data centers being one of them) raises the question: are the changes made to energy frameworks actually doing anything to remedy the climate issues caused by energy from fossil fuels?
+
+With this in mind, we will be examining changes in the proportion of global primary energy consumption coming from renewable sources rather than comparing total fossil and renewable consumption directly. We use proportions instead of raw energy values because total global energy consumption has risen across all sources, meaning that renewable energy consumption can increase absolutely while still losing its share in the energy space to fossil fuels. The main question we will be answering is: **Has the proportion of global primary energy consumption from renewable sources changed, and if it has, then how large is the yearly change?**
+
+Our analysis reveals that despite the growth of green technology, the proportion of global energy derived from renewable sources has significantly decreased from 1985 to 2024, indicating that fossil fuel consumption is outpacing renewable growth.
+
+## 2. Background
+
+### Raw Data:
+
+The data set used in this analysis was sourced from Our World in Data (OWID), which compiles historical primary energy statistics from the Energy Institute Statistical Review of World Energy and the energy historian Vaclav Smil. The original data are measured annually and reflect the total global supply of energy from various sources.
+
+<https://ourworldindata.org/grapher/electricity-fossil-renewables-nuclear-line>
+
+### Data Description:
+
+Year: The calendar year in which global primary energy consumption was recorded. This analysis focuses on the period from 1985-2024, a key era of technological advancement and increasing environmental awareness.
+
+Primary Energy Consumption (TWh): The total amount of energy consumed from a specific energy source in a given year, measured in terawatt-hours (TWh). Higher values indicate greater global dependence on that source.
+
+Energy Source Category: Each consumption value is classified as either Fossil Fuel (coal, oil, and natural gas) or Renewable (hydropower, wind, solar, bioenergy, etc.). Only these two categories are used in the comparison.
+
+### Data Structure:
+
+-   Rows:
+    -   Each row represents the total global energy consumption across multiple sources in a given year. Values are aggregated at the world level, meaning the dataset does not break down by country or region.
+-   Sample Size:
+    -   The dataset contains 77 observations, corresponding to 77 years of recorded global energy data ranging from 1800 to 2024. Although the number of rows is relatively small, each value represents large-scale global energy production and consumption estimates based on national reporting and industrial data. Therefore, we assume this dataset is sufficient to provide a stable basis for hypothesis testing.
+-   Variables:
+    -   The variables represent energy consumption in terawatt-hours (TWh) from different primary sources.
+    -   These include:
+        -   Fossil fuels (Coal, Oil, Gas)
+        -   Renewable sources (Hydropower, Solar, Wind, Biofuels, Other Renewables, Traditional Biomass)
+        -   Other energy source (Nuclear)
+        -   Metadata fields (Year, Entity (always “World”)
+        -   Code
+
+These variables are derived from historical and contemporary energy records collected by Our World in Data. Some renewable variables contain zeros, particularly in earlier years, reflecting that certain technologies did not exist during those periods rather than missing or erroneous values. No unusual or missing values were found in the variables used for this study.
+
+### Data Cleaning
+
+-   To perform the linear regression hypothesis test for our question, we need to clean the dataset so it only contains the information relevant to our study
+
+```{r}
+energy_raw <- read_csv("global-primary-energy.csv")
+
+```
+
+-   Load tidyverse for dplyr, readr, and tibble(already imported above)
+-   Stored raw data as a tibble to use later
+
+```{r}
+energy_raw
+```
+
+-   Raw dataset
+
+```{r}
+# Get totals and filter years
+energy_clean <- energy_raw %>%
+  drop_na(
+    `Coal (TWh, direct energy)`,
+    `Oil (TWh, direct energy)`,
+    `Gas (TWh, direct energy)`,
+    `Hydropower (TWh, direct energy)`,
+    `Wind (TWh, direct energy)`,
+    `Solar (TWh, direct energy)`,
+    `Other renewables (TWh, direct energy)`,
+    `Biofuels (TWh, direct energy)`,
+    `Traditional biomass (TWh, direct energy)`
+  ) %>%
+  mutate(
+    fossil_TWh = 
+      `Coal (TWh, direct energy)` +
+      `Oil (TWh, direct energy)` +
+      `Gas (TWh, direct energy)`, 
+
+    renewable_TWh =
+      `Hydropower (TWh, direct energy)` +
+      `Wind (TWh, direct energy)` +
+      `Solar (TWh, direct energy)` +
+      `Other renewables (TWh, direct energy)` +
+      `Biofuels (TWh, direct energy)` +
+      `Traditional biomass (TWh, direct energy)`,
+
+    total_TWh = fossil_TWh + renewable_TWh,
+    renewable_prop = renewable_TWh / total_TWh
+  ) %>%
+  select(Year, fossil_TWh, renewable_TWh, total_TWh, renewable_prop) %>%
+  filter(Year >= 1985, Year <= 2024)
+
+energy_clean
+
+```
+
+-   Remove NA rows(Fortunately there were none in the data we want)
+-   Add a column with the total fossil fuel energy consumption in TWh
+-   Add a column with the total renewable fuel energy consumption in TWh
+-   Create a column with total energy consumption in TWh
+-   Create a column that tells what proportion of the total energy consumption every year was renewable
+-   Only keep Year, fossil_TWh, renewable_TWh, total_TWh, and renewable_prop
+-   Restrict dataset to years 1985-2024
+
+#### Charts:
+
+```{r}
+# Fit the linear model
+model <- lm(renewable_prop ~ Year, data = energy_clean)
+
+# 1. Growth of Renewable Energy (not proportion)
+ggplot(energy_clean, aes(x = Year, y = renewable_TWh)) +
+  geom_line(color = "darkgreen", linewidth = 1.2) +
+  geom_point(color = "black", size = 2) +
+  labs(
+    title = "Global Renewable Energy Consumption in TWh (1985–2024)",
+    x = "Year",
+    y = "Renewable Energy Consumption (TWh)"
+  ) +
+  theme_minimal()
+
+# 2. Linear Regression Plot (Proportion vs. Year)
+ggplot(energy_clean, aes(x = Year, y = renewable_prop)) +
+  geom_line(color = "forestgreen", linewidth = 1.1) +
+  geom_point(color = "black", size = 2) +
+  geom_smooth(method = "lm", se = FALSE, color = "red", linetype = "dashed") +
+  labs(
+    title = "Proportion of Global Energy from Renewable Sources (1985–2024)",
+    x = "Year",
+    y = "Renewable Energy Proportion"
+  ) +
+  theme_minimal()
+
+# 3. Residuals tibble
+residuals_df <- tibble(
+  Year = energy_clean$Year,
+  residual = residuals(model)
+)
+
+# 4. Residual Plot
+ggplot(residuals_df, aes(x = Year, y = residual)) +
+  geom_point(color = "navy", size = 2) +
+  geom_hline(yintercept = 0, linetype = "dashed", color = "red") +
+  labs(
+    title = "Residual Plot for Renewable Proportion Regression",
+    x = "Year",
+    y = "Residuals"
+  ) +
+  theme_minimal()
+
+# 5. Summary of the model
+summary(model)
+
+```
+
+-   We created two plots to better understand the trends were testing for:
+    -   The line graph shows how the proportion of global energy coming from renewable sources has changed from 1985 to 2024. This allows us to see whether the share of renewable energy appears to increase or decrease over time, and whether the relationship is linear. We added a line of best fit to the graph to show the overall trend and to preview the pattern that we later test using statistical methods.
+    -   We also included a residual plot to check whether a linear model is appropriate for this data. A residual plot displays the difference between the observed data and the values predicted by the regression model. In our case, the residual follow a subtle wave pattern, explained by one period in the dataset that shows a much steeper decline than the rest of the trend, also slightly skewing the slope of the best fit line. Outside of that dip, the relationship is nearly linear, and the residuals are fairly evenly distributed around zero. This suggests that although a linear model can't capture the dip perfectly, it is still valid in describing the long term trend and conducting a valid hypothesis test.
+
+## 3. Statistical Analysis
+
+-   Assumptions:
+    -   The relationship between Year and Renewable Proportion is linear
+        -   The assumption is roughly met, since the scatterplot shows a general straight downward trend, even though the residual plot shows a slight wave pattern. For the study, we proceed by keeping the linear model as an approximation.
+    -   Each year's data point is independent of the others
+        -   The assumption is not met since this is time series data and one year would influence the next, which may also be creating the wave pattern in the residual plot. We acknowledge this limitation but will continue to use the linear model and this data as a representative sample.
+    -   The residuals follow a normal distribution
+        -   This assumption is met since the sample size is 40(which is greater than 30), and satisfies the Central Limit Theorem. This lets us assume safely that the sampling distribution is approximately normal.
+    -   The spread of the data points around the line is the same throughout the whole graph
+        -   This assumption is met since the residual plot shows the points staying within a consistent range and not following a cone pattern in any direction
+
+#### Overview of Hypothesis Test:
+
+-   We want to determine whether the proportion of global energy coming from renewable sources over time has increased over the period from 1985 to 2024. To test this, we will perform a linear regression hypothesis test for the slope.
+-   Significance Level: $\alpha = 0.05$
+-   Parameter:
+    -   $\beta_1$: the true yearly change in the proportion of global energy that is renewable
+-   Hypotheses:
+    -   $H_0: \beta_1 = 0$
+    -   $H_a: \beta_1 < 0$
+
+#### Defining variables
+
+```{r}
+x <- energy_clean$Year
+y <- energy_clean$renewable_prop
+n <- length(x)
+```
+
+-   Explanatory variable = year
+-   Response Variable = proportion of energy that was renewable
+-   Sample size is the amount of years
+
+#### Getting Statistics
+
+```{r}
+xbar <- mean(x)
+ybar <- mean(y)
+
+sx <- sd(x)
+sy <- sd(y)
+
+r <- cor(x, y)
+```
+
+-   Calculated average year in dataset so we can get the center of x-values in the regression
+    -   $\bar{x} = 2004.5$
+-   Calculated average proportion of renewable energy across all years so we can get the center of y-values in the regression
+    -   $\bar{y} = 0.1317868$
+-   Calculated standard deviation of the years to measure how spread out the years are from the mean year
+    -   $S_{x} = 11.69045$
+-   Calculated standard deviation of the proportion of renewable energy proportion to measure how spread out the proportions are from year to year
+    -   $S_{y} = 0.01014137$
+-   Calculated the correlation coefficient between year and renewable proportion to see how strongly the two are related and how then move together
+    -   $r = -0.7253907$
+
+#### Calculated Slope and Intercept
+
+```{r}
+beta1_hat <- r * (sy / sx)
+beta0_hat <- ybar - beta1_hat * xbar
+```
+
+-   Calculated the slope of the regression line with the formula $\hat{\beta}_1 =r \cdot \frac{S_y}{S_x}$
+
+    -   $\hat{\beta}_1 = -0.0006292707$
+
+        -   Since r is negative, the slope is also negative
+
+-   Found y–intercept $\hat{\beta}_0$ by forcing the line to pass through $(\bar{x}, \bar{y})$
+
+    -   $\hat{y} = \hat{\beta}_1\hat{x} +\hat{\beta}_0$ -\> $\hat{\beta}_0 = \hat{y} - \hat{\beta}_1\hat{x}$
+
+    -   $\hat{\beta}_0 = 1.39316$
+
+```{r}
+results <- tibble(
+  Year = x,
+  renewable_prop = y,
+  y_hat = beta0_hat + beta1_hat * x,
+  residual = y - (beta0_hat + beta1_hat * x)
+)
+
+results
+
+```
+
+#### Found Standard Error of $\hat{\beta}_1$
+
+```{r}
+residuals <- model$residuals
+x <- energy_clean$Year
+xbar <- mean(x)
+n <- length(x)
+
+sse <- sum(residuals^2)
+se_beta1 <- sqrt( (sse / (n - 2)) / sum((x - xbar)^2) )
+```
+
+-   Standard Error of $\hat{\beta}_1$ is given by the formula $SE_{\beta_1} = \sqrt{ \frac{\sum (y_i - \hat{y}_i)^2/(n-2)}{\sum (x_i - \bar{x})^2} }$ and the sum of squared errors is just the sum of residuals squares
+
+    -   $SE_{\beta_1} = 9.686681\times 10^{-5}$
+
+#### Calculated Test Statistic
+
+```{r}
+test_stat <- (beta1_hat - 0) / se_beta1
+```
+
+-   Test statistic is just given by the formula $t = \frac{actual - predicted}{SE}$
+    -   $t = \frac{\hat{\beta}_1 - 0}{SE_{\beta_1}} = \frac{-0.0006292707 - 0}{9.686681 \times 10^{-5}} = -6.497$
+    -   $t = -6.497$
+
+#### Calculated p-value for probability of renewable proportion increasing
+
+```{r}
+p_value <- pt(test_stat, df = n - 2)
+```
+
+-   Because our alternative hypothesis states that the slope is less than zero, we do a left-tailed test
+
+-   Calculated the amount of probability below the test statistic with n - 2 degrees of freedom
+
+-   The p-value for this test is $5.953006 \times 10^{-8}$
+
+#### Overview of Confidence Interval
+
+-   We also want to estimate how large the yearly change in the proportion of global energy from renewable sources may be over the period from 1985 to 2024, will do this using a 95% confidence interval for the slope of the regression line
+
+-   Confidence Level: 95%
+
+-   Parameter
+
+    -   $\beta_1$: the true yearly change in the proportion of global energy that is renewable
+
+#### Define Variables
+
+-   We will reuse variables from the hypothesis test in addition to new confidence interval specific variables
+
+```{r}
+c <- 0.95
+df = n - 2
+```
+
+-   Set confidence level to 0.95 for 95% interval
+
+-   Set degrees of freedom to $n - 2$ since we're estimating both slope and intercept
+
+    -   $df = 38$
+
+#### Calculated Critical Value for 95% Interval
+
+```{r}
+tstar <- qt(c + (1-c)/2, df = df)
+```
+
+-   We got the critical value df degrees of freedom by passing $c + \frac{1-c}{2}$ into the quantile t function since it can only calculate one-tailed probabilities
+
+    -   $t^* = 2.024394$
+
+#### Calculated Margin of Error
+
+```{r}
+moe <- tstar * se_beta1
+```
+
+-   Since margin of error is $t^* \cdot SE$, we multiplied the critical value by the standard error of $\hat{\beta_1}$
+
+    -   $MoE = 0.0001960966$
+
+#### Calculated Interval for $\hat{\beta_1}$
+
+```{r}
+lower <- beta1_hat - moe
+upper <- beta1_hat + moe
+```
+
+-   Confidence interval is point estimate $\pm$ margin of error
+
+    -   $CI = -0.0006292707 \pm 0.0001960966$
+
+    -   $CI = (-0.0008253673, -0.0004331740)$
+
+#### Conclusion
+
+-   We are 95% confident that the true slope $\beta_1$, representing the yearly change in the proportion of global energy coming from renewable sources, is contained within the interval between -0.0008252673 and -0.0004331740. Since the interval doesn't contain 0, this interval corroborates the conclusion made by the hypothesis test that the proportion of total energy coming from renewable sources is changing, and provides evidence in favor of the alternative that it is decreasing.
+
+## 4. Discussion:
+
+a.  Further Interpretation:
+
+-   **Conclusion for Hypothesis Test**
+
+    -   Since the p-value is $5.953006 \times 10^{-8}$, which is drastically less than our significance level of 0.05, we reject the null hypothesis that there is no change in the proportion of consumed energy coming from renewable sources from 1985 to 2024. Since the p-value represents the probability of getting a slope as extreme as ours and it was extremely small, that means the data strongly suggests that the proportion of energy coming from renewable sources has changed over that period of time.
+        -   For non-statistical readers, this means that the decrease is not just random fluctuation, but a consistent pattern in which renewable energy has been growing more slowly than total global energy demand. Even though energy coming from renewable sources has increased, fossil fuel use has expanded faster, causing the share of renewable energy to decrease over time.
+
+-   **Conclusion for the Confidence Interval**
+
+    -   We are 95% confident that the true slope $\beta_1$, representing the yearly change in the proportion of global energy coming from renewable sources, is contained within the interval between -0.0008252673 and -0.0008253673. Since the interval doesn't contain 0, this interval corroborates the conclusion made by the hypothesis test that the proportion of total energy coming from renewable sources is changing, and provides evidence in favor of the alternative that it is decreasing.
+        -   For non-statistical readers, this means that the confidence interval shows the renewable share has been dropping slightly each year on average. The decline is small in any given year, but after 40 years it compounds significantly, suggesting that global progress toward renewable energy adoption is not keeping up with the rising demand for energy.
+    -   The combination of the small p-value and the confidence interval entirely below 0 provides robust evidence that global energy consumption has remained heavily dependent on fossil fuels, and the proportion of renewable energy has not kept pace with overall energy growth.
+
+-   Shortcomings of the Analysis:
+
+    -   Economic and Policy Factors: Global events, such as oil price fluctuations, economic recessions, or international climate agreements, could have influenced energy consumption patterns, especially during period of steep decline in the data
+
+    -   Unaccounted Variables: The analysis does not consider regional differences, technological adoption rates, or policy interventions at national or local levels, which might affect renewable energy adoption. Including these variables could provide more detailed insights.
+
+    -   Limited Time Span: The study covers 1985–2024. Earlier historical data or projections for future years could reveal whether this trend has been consistent over the long term or if there are periods of faster renewable adoption.
+
+c.  Additional Questions and Recommendations for Future Research
+
+-   Regional Analysis: Investigating renewable energy proportions at the country or continental level could identify areas that are adopting renewable energy faster and others lagging behind.
+
+    Energy Source Specific Trends: Future research could examine which types of renewable energy (e.g., solar, wind, hydropower) are driving changes in the global proportion, potentially revealing shifts in technology or policy focus.
+
+-   Impact of Global Events: Incorporating economic indicators, policy measures, or international agreements could help explain periods of faster or slower growth in renewable energy proportion.
+
+-   Projections and Modeling: Building predictive models could help estimate when renewable energy might reach certain global proportions under different scenarios, informing climate and energy policy decisions.
+
+References: - Our World in Data. Global Primary Energy Consumption by Source. 2024. <https://ourworldindata.org/grapher/electricity-fossil-renewables-nuclear-line>
